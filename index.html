@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Sharmin Intelligent - by Akash Islam</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;600&display=swap');
+        body { font-family: 'Hind Siliguri', sans-serif; margin: 0; padding: 0; overflow-x: hidden; }
+        #loading-screen { position: fixed; inset: 0; background: #ffffff; z-index: 9999; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+        .dark #loading-screen { background: #0f172a; color: white; }
+        .spinner { width: 40px; height: 40px; border: 4px solid #f3f3f3; border-top: 4px solid #3b82f6; border-radius: 50%; animation: spin 1s linear infinite; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        .hidden { display: none !important; }
+        #chat-container { height: calc(100vh - 140px); overflow-y: auto; padding: 20px; }
+        .msg { margin-bottom: 15px; padding: 12px 16px; border-radius: 20px; max-width: 85%; line-height: 1.5; }
+        .user-msg { background: #3b82f6; color: white; align-self: flex-end; margin-left: auto; border-bottom-right-radius: 2px; }
+        .ai-msg { background: #f1f5f9; color: #1e293b; align-self: flex-start; border-bottom-left-radius: 2px; }
+        .dark .ai-msg { background: #1e293b; color: #f1f5f9; }
+    </style>
+</head>
+<body class="bg-gray-50 dark:bg-slate-900 transition-colors">
+
+    <div id="loading-screen">
+        <div class="spinner"></div>
+        <h1 class="text-xl font-bold mt-4 text-blue-600">Sharmin Intelligent</h1>
+        <p class="text-sm text-gray-500">তৈরি করেছেন: আকাশ ইসলাম</p>
+    </div>
+
+    <div id="app" class="hidden flex flex-col h-screen">
+        <header class="bg-white dark:bg-slate-800 p-4 shadow-sm flex justify-between items-center">
+            <h2 class="font-bold text-lg dark:text-white">Sharmin AI</h2>
+            <div class="flex gap-4">
+                <button onclick="document.documentElement.classList.toggle('dark')" class="dark:text-white">🌙</button>
+                <button onclick="openSettings()" class="dark:text-white">⚙️</button>
+            </div>
+        </header>
+
+        <div id="chat-container" class="flex flex-col space-y-2">
+            <div class="ai-msg msg text-center w-full max-w-none">
+                স্বাগতম আকাশ স্যার! আমি শারমিন। আমাকে "Sharmin" বলে ডাকুন অথবা লিখুন।
+            </div>
+        </div>
+
+        <footer class="p-4 bg-white dark:bg-slate-800 border-t dark:border-slate-700">
+            <div class="flex gap-2 max-w-4xl mx-auto">
+                <button onclick="startVoice()" class="p-3 bg-gray-100 dark:bg-slate-700 rounded-full">🎙️</button>
+                <input type="text" id="userInput" class="flex-1 p-3 bg-gray-50 dark:bg-slate-900 border-none rounded-xl focus:ring-2 focus:ring-blue-500 dark:text-white" placeholder="আপনার প্রশ্নটি লিখুন...">
+                <button onclick="sendMsg()" class="p-3 bg-blue-600 text-white rounded-xl">SEND</button>
+            </div>
+        </footer>
+    </div>
+
+    <div id="settings-modal" class="hidden fixed inset-0 bg-black/50 z-[1000] flex items-center justify-center p-4">
+        <div class="bg-white dark:bg-slate-800 p-6 rounded-2xl w-full max-w-xs shadow-2xl">
+            <h3 class="font-bold mb-4 dark:text-white">API সেটিংস</h3>
+            <input type="password" id="api-key" placeholder="OpenRouter API Key" class="w-full p-2 border rounded mb-4 dark:bg-slate-700 dark:text-white">
+            <button onclick="saveSettings()" class="w-full bg-blue-600 text-white p-2 rounded-lg">সেভ করুন</button>
+            <button onclick="closeSettings()" class="w-full mt-2 text-gray-500 text-sm">বন্ধ করুন</button>
+        </div>
+    </div>
+
+    <script>
+        // --- Bulletproof Initialization ---
+        window.onload = function() {
+            console.log("App Initializing...");
+            // Force hide loader after 3 seconds even if script fails
+            setTimeout(showApp, 3000);
+            initWakeWord();
+        };
+
+        function showApp() {
+            const loader = document.getElementById('loading-screen');
+            const app = document.getElementById('app');
+            if(loader) loader.classList.add('hidden');
+            if(app) app.classList.remove('hidden');
+        }
+
+        // --- Core Logic ---
+        let API_KEY = localStorage.getItem('sharmin_key') || "";
+
+        function sendMsg() {
+            const input = document.getElementById('userInput');
+            const text = input.value.trim();
+            if(!text) return;
+
+            addBubble('user', text);
+            input.value = "";
+
+            // Special Lore logic
+            if(text.includes('শারমিন') && text.includes('নাম')) {
+                const lore = "এই নামটি রাখা হয়েছে একটি ফিকশনাল ব্যাকস্টোরি থেকে। নির্মাতা আকাশ ইসলাম স্যারের ভালোবাসার মানুষের নাম ছিল ‘শারমিন’। সেই স্মৃতি থেকেই ‘শারমিন ইন্টেলিজেন্ট’।";
+                setTimeout(() => { addBubble('ai', lore); speak(lore); }, 500);
+                return;
+            }
+
+            if(!API_KEY) {
+                addBubble('ai', "দয়া করে সেটিংস থেকে আপনার OpenRouter API Key টি যোগ করুন।");
+                openSettings();
+                return;
+            }
+
+            callAI(text);
+        }
+
+        async function callAI(query) {
+            const aiMsg = addBubble('ai', "শারমিন ভাবছে...");
+            try {
+                const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+                    method: "POST",
+                    headers: {
+                        "Authorization": `Bearer ${API_KEY}`,
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify({
+                        model: "google/gemini-2.0-flash-exp:free",
+                        messages: [{role: "user", content: query}]
+                    })
+                });
+                const data = await res.json();
+                const reply = data.choices[0].message.content;
+                aiMsg.innerText = reply;
+                speak(reply);
+            } catch (err) {
+                aiMsg.innerText = "Error: ইন্টারনেট বা API সমস্যা।";
+            }
+        }
+
+        function addBubble(role, text) {
+            const container = document.getElementById('chat-container');
+            const div = document.createElement('div');
+            div.className = `msg ${role === 'user' ? 'user-msg' : 'ai-msg'}`;
+            div.innerText = text;
+            container.appendChild(div);
+            container.scrollTop = container.scrollHeight;
+            return div;
+        }
+
+        // --- Voice & Wake Word ---
+        function initWakeWord() {
+            if (!('webkitSpeechRecognition' in window)) return;
+            const wake = new webkitSpeechRecognition();
+            wake.continuous = true;
+            wake.lang = 'en-US';
+            wake.onresult = (e) => {
+                const speech = e.results[e.results.length - 1][0].transcript.toLowerCase();
+                if(speech.includes('sharmin')) {
+                    speak("জ্বী আকাশ স্যার, আমি শুনছি।");
+                    startVoice();
+                }
+            };
+            try { wake.start(); } catch(e) {}
+        }
+
+        function startVoice() {
+            if (!('webkitSpeechRecognition' in window)) { alert("ভয়েস সাপোর্ট নেই"); return; }
+            const rec = new webkitSpeechRecognition();
+            rec.lang = 'bn-BD';
+            rec.onstart = () => { document.getElementById('userInput').placeholder = "শুনছি..."; };
+            rec.onresult = (e) => {
+                document.getElementById('userInput').value = e.results[0][0].transcript;
+                sendMsg();
+            };
+            rec.onend = () => { document.getElementById('userInput').placeholder = "আপনার প্রশ্নটি লিখুন..."; };
+            rec.start();
+        }
+
+        function speak(text) {
+            const synth = window.speechSynthesis;
+            const utter = new SpeechSynthesisUtterance(text);
+            utter.lang = 'bn-BD';
+            synth.speak(utter);
+        }
+
+        // --- Settings ---
+        function openSettings() { document.getElementById('settings-modal').classList.remove('hidden'); }
+        function closeSettings() { document.getElementById('settings-modal').classList.add('hidden'); }
+        function saveSettings() {
+            API_KEY = document.getElementById('api-key').value;
+            localStorage.setItem('sharmin_key', API_KEY);
+            closeSettings();
+            alert("সেটিংস সেভ হয়েছে!");
+        }
+    </script>
+</body>
+</html>
